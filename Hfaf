@@ -1,0 +1,26 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o "*.zip" -d src
+      - id: info
+        run: |
+          echo "dir=$(dirname "$(find src -name 'settings.gradle*' | head -1)")" >> $GITHUB_OUTPUT
+          V=$(find src -name gradle-wrapper.properties | head -1 | xargs -r sed -n 's/.*gradle-\([0-9.]*\)-.*/\1/p')
+          echo "gradle=${V:-8.7}" >> $GITHUB_OUTPUT
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.info.outputs.gradle }}
+      - run: gradle assembleDebug
+        working-directory: ${{ steps.info.outputs.dir }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: "**/build/outputs/apk/debug/*.apk"
